@@ -1,3 +1,4 @@
+import {business} from './business.js';
 import {crm} from './crm.js';
 import storefrontRoutes from "./storefront-routes.json";
 import {sliderPublic,sliderAdmin} from "./slider.js";
@@ -36,6 +37,7 @@ async function administration(req,env,path){
   const limit=await env.LOGIN_LIMIT.limit({key:req.headers.get("CF-Connecting-IP")||"local"});
   return limit.success ? new Response("Inicia sesión con tu correo y contraseña",{status:401,headers:{"WWW-Authenticate":'Basic realm="Rossé", charset="UTF-8"',"Cache-Control":"no-store"}}) : reply("Intenta de nuevo en un minuto",429);
  }
+ if(path==="/business" || path.startsWith("/business/api/")) return business(req,env,path);
  if(path==="/" || path==="/crm" || path.startsWith("/crm/api/")) return crm(req,env,path);
  const page = new Map([["/",adminHome],["/catalogo",panel],["/blog",blogPanel],["/celebraciones",celebrations],["/portada",sliderPanel]]).get(path);
  if(req.method==="GET" && page) return new Response(page,{headers:{"Content-Type":"text/html;charset=utf-8","Cache-Control":"no-store","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex"}});
