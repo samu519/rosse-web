@@ -1,3 +1,4 @@
+import {suite, shellResponse, categoryRows, categoryFilters, categoryPage, categoryOptions} from './suite.js';
 import {business} from './business.js';
 import {crm} from './crm.js';
 import storefrontRoutes from "./storefront-routes.json";
@@ -37,6 +38,7 @@ async function administration(req,env,path){
   const limit=await env.LOGIN_LIMIT.limit({key:req.headers.get("CF-Connecting-IP")||"local"});
   return limit.success ? new Response("Inicia sesión con tu correo y contraseña",{status:401,headers:{"WWW-Authenticate":'Basic realm="Rossé", charset="UTF-8"',"Cache-Control":"no-store"}}) : reply("Intenta de nuevo en un minuto",429);
  }
+ if(path==="/suite" || path.startsWith("/suite/api/")) return suite(req,env,path);
  if(path==="/business" || path.startsWith("/business/api/")) return business(req,env,path);
  if(path==="/" || path==="/crm" || path.startsWith("/crm/api/")) return crm(req,env,path);
  const page = new Map([["/",adminHome],["/catalogo",panel],["/blog",blogPanel],["/celebraciones",celebrations],["/portada",sliderPanel]]).get(path);
@@ -86,6 +88,7 @@ async function administration(req,env,path){
  if(deleting)next.deleted=true;
  else{
   const name=typeof d.name==="string"?d.name.trim():"";
+  const categories=Object.fromEntries((await categoryRows(env)).map(r=>[r.slug,r.name]));
   const category=current?.category??d.category;
   const includes=d.includes??current?.includes??[];
   const offer=d.offer??null;
@@ -136,11 +139,11 @@ const pageId = path => {
  return idsByProductPath.get(clean) ?? clean.split("/").filter(Boolean).pop();
 };
 const imagePath = src => src.startsWith("img/") ? "/" + src : src;
-function listing(p){
- return `<article class="listing" data-occasion="" data-price="${salePrice(p)??""}"><a class="card" id="${p.id}" href="${productPath(p.id)}"><img loading="lazy" src="${esc(imagePath(p.photos[0]))}" alt="${esc(p.name)}"><small>${categories[p.category]}</small><h3>${esc(p.name)}</h3><p class="card-price">${priceMarkup(p)}</p></a>${contents(p,"Qué incluye")}</article>`;
+function listing(p,labels=categories){
+ return `<article class="listing" data-occasion="" data-price="${salePrice(p)??""}"><a class="card" id="${p.id}" href="${productPath(p.id)}"><img loading="lazy" src="${esc(imagePath(p.photos[0]))}" alt="${esc(p.name)}"><small>${esc(labels[p.category]??p.category)}</small><h3>${esc(p.name)}</h3><p class="card-price">${priceMarkup(p)}</p></a>${contents(p,"Qué incluye")}</article>`;
 }
 function newDetail(p){
- return `<main class="catalog"><a href="/productos/${p.category}">‹ ${categories[p.category]}</a><section class="product"><div><img class="portrait" src="${esc(imagePath(p.photos[0]))}" alt="${esc(p.name)}">${photos(p)}</div><div><small>${categories[p.category]}</small><h1>${esc(p.name)}</h1><p class="product-price">${priceMarkup(p)}${p.price===null?"":" <span>COP</span>"}</p><a class="btn order-link" href="${esc(whatsapp(p))}">Consultar por WhatsApp</a><details class="order-form" hidden><summary>Preparar consulta por WhatsApp</summary><form><label for="order-date">Fecha de entrega</label><input id="order-date" name="fecha" type="date"><label for="order-preferences">Preferencias o mensaje para la tarjeta</label><textarea id="order-preferences" name="preferencias" maxlength="500"></textarea><button class="btn" type="submit">Abrir WhatsApp</button></form></details>${contents(p,"Qué incluye")}</div></section><script src="/js/order-form.js?v=insights1" defer></script><script src="/js/gallery.js"></script></main>`;
+ return `<main class="catalog"><a href="/productos/${p.category}">‹ ${esc(categories[p.category]??p.category)}</a><section class="product"><div><img class="portrait" src="${esc(imagePath(p.photos[0]))}" alt="${esc(p.name)}">${photos(p)}</div><div><small>${esc(categories[p.category]??p.category)}</small><h1>${esc(p.name)}</h1><p class="product-price">${priceMarkup(p)}${p.price===null?"":" <span>COP</span>"}</p><a class="btn order-link" href="${esc(whatsapp(p))}">Consultar por WhatsApp</a><details class="order-form" hidden><summary>Preparar consulta por WhatsApp</summary><form><label for="order-date">Fecha de entrega</label><input id="order-date" name="fecha" type="date"><label for="order-preferences">Preferencias o mensaje para la tarjeta</label><textarea id="order-preferences" name="preferencias" maxlength="500"></textarea><button class="btn" type="submit">Abrir WhatsApp</button></form></details>${contents(p,"Qué incluye")}</div></section><script src="/js/order-form.js?v=insights1" defer></script><script src="/js/gallery.js"></script></main>`;
 }
 function render(origin,path,changes){
  const rw=new HTMLRewriter();
@@ -148,7 +151,7 @@ function render(origin,path,changes){
  const listingPage=id==="productos"||Object.hasOwn(categories,id);
  if(listingPage){
   const additions=[...changes.values()].filter(p=>!p.deleted&&((newId.test(p.id)&&(id==="productos"||p.category===id))||(id!=="productos"&&p.category!==id&&p.secondaryCategories?.includes(id))));
-  rw.on("main .grid",{element:e=>{e.prepend(additions.map(listing).join(""),{html:true});if(["rosas-eternas","ramos-de-maquillaje"].includes(id)&&additions.length)e.before("",{html:true});}});
+  rw.on("main .grid",{element:e=>{e.prepend(additions.map(p=>listing(p)).join(""),{html:true});if(["rosas-eternas","ramos-de-maquillaje"].includes(id)&&additions.length)e.before("",{html:true});}});
   if(additions.length)rw.on(".collection-empty",{element:e=>e.remove()});
  }
  let editedListing=false;
@@ -205,14 +208,18 @@ function render(origin,path,changes){
   for(const p of changes.values()){
    if(p.deleted)continue;
    rw.on('.photo-grid a[href="'+productPath(p.id)+'"]',{element:e=>e.remove()});
-   rw.on('.photo-grid',{element:e=>e.prepend(p.gallery.map(src=>`<a href="${productPath(p.id)}" data-category="${categories[p.category]}"><img src="${esc(imagePath(src))}" alt="${esc(p.name)}" loading="lazy"></a>`).join(""),{html:true})});
+   rw.on('.photo-grid',{element:e=>e.prepend(p.gallery.map(src=>`<a href="${productPath(p.id)}" data-category="${esc(categories[p.category]??p.category)}"><img src="${esc(imagePath(src))}" alt="${esc(p.name)}" loading="lazy"></a>`).join(""),{html:true})});
   }
  }
  const response=rw.transform(origin);response.headers.set("Cache-Control","no-cache");response.headers.delete("ETag");return response;
 }
 export default {async fetch(req,env){
  const u=new URL(req.url);
- if(u.hostname===admin)return administration(req,env,u.pathname);
+ if(u.hostname===admin){
+  let response=await administration(req,env,u.pathname);
+  if(req.method==='GET'&&u.pathname==='/catalogo'&&response.ok)response=categoryOptions(response,await categoryRows(env));
+  return shellResponse(response,u.pathname);
+ }
  if(u.hostname!==new URL(store).hostname)return reply("Dominio desconocido",404);
  if(u.pathname==="/api/home-slider" && req.method==="GET"){let catalog=products;try{catalog=[...new Map([...originals,...await edits(env)]).values()]}catch(e){console.error("Slider catalogue unavailable",e.message)}return sliderPublic(env,catalog,productPath);}
  const legacyPath = storefrontRoutes[u.pathname.replace(/\.html$/, "").replace(/\/$/, "")];
@@ -232,8 +239,27 @@ export default {async fetch(req,env){
  if(req.method==="GET" && ["/blog", "/blog/", "/blog/index.html", "/sitemap.xml"].includes(u.pathname)){
   const origin=await fetch(req);
   if(!origin.ok)return origin;
-  try{return await blogIndex(origin,u.pathname,env,esc)}
+  try{
+   const response=await blogIndex(origin,u.pathname,env,esc);
+   if(u.pathname!=='/sitemap.xml'||!response.ok)return response;
+   const rows=await categoryRows(env),changes=await edits(env),catalog=[...new Map([...originals,...changes]).values()];
+   let xml=await response.text();for(const row of rows){const loc=store+'/productos/'+row.slug;if(row.visible&&catalog.some(p=>!p.deleted&&(p.category===row.slug||p.secondaryCategories?.includes(row.slug)))&&!xml.includes('<loc>'+loc+'</loc>'))xml=xml.replace('</urlset>','<url><loc>'+loc+'</loc></url></urlset>');}
+   const h=new Headers(response.headers);h.delete('Content-Length');h.delete('ETag');h.set('Cache-Control','no-cache');return new Response(xml,{status:response.status,headers:h});
+  }
   catch(error){console.error("Blog index failed",error.message);return origin}
+ }
+ const categoryMatch=u.pathname.match(/^\/productos\/([a-z0-9-]+)(?:\.html|\/)?$/);
+ if(req.method==='GET'&&categoryMatch&&categoryMatch[1]!=='index'){
+  const rows=await categoryRows(env),row=rows.find(r=>r.slug===categoryMatch[1]);
+  if(row&&row.revision>0){
+   try{
+    const changes=await edits(env),catalog=[...new Map([...originals,...changes]).values()];
+    const labels=Object.fromEntries(rows.map(r=>[r.slug,r.name]));
+    const cards=catalog.filter(p=>!p.deleted&&(p.category===row.slug||p.secondaryCategories?.includes(row.slug))).map(p=>listing(p,labels)).join('');
+    const template=await fetch(new Request(new URL('/productos/index.html',u),req));
+    if(template.ok)return categoryPage(template,row,rows,cards);
+   }catch(e){console.error('Category render failed',e.name);if(!Object.hasOwn(categories,row.slug))return reply('Categoría temporalmente no disponible',503);}
+  }
  }
  const page=pageId(u.pathname);
  const dynamic=newId.test(page) && /^\/[^/]+$/.test(u.pathname);
@@ -249,7 +275,9 @@ export default {async fetch(req,env){
    const base=changes.size?render(origin,u.pathname,changes):origin;
    return renderFavorites(renderSlider(base,config),env,catalog,productPath);
   }
-  return changes.size?render(origin,u.pathname,changes):origin;
+  const rendered=changes.size?render(origin,u.pathname,changes):origin;
+  if(page==='productos'||Object.hasOwn(categories,page))return categoryFilters(rendered,await categoryRows(env),page==='productos'?'':page);
+  return rendered;
  }catch(error){
   console.error("Catalog read failed",error.message);
   return dynamic?reply("Catálogo temporalmente no disponible",503):origin;

@@ -15,7 +15,12 @@ async function analytics(env,days){
  const auth=await fetch(aud,{method:'POST',body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion})});if(!auth.ok)return reply('No se pudo autenticar GA4.',502);const {access_token}=await auth.json();
  const dateRanges=[{startDate:`${days}daysAgo`,endDate:'yesterday'}];
  const report=(dimension,metric)=>({dateRanges,dimensions:[{name:dimension}],metrics:[{name:metric}],orderBys:[{metric:{metricName:metric},desc:true}],limit:25});
- const res=await fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${env.GA4_PROPERTY_ID}:batchRunReports`,{method:'POST',headers:{Authorization:'Bearer '+access_token,'Content-Type':'application/json'},body:JSON.stringify({requests:[report('sessionSourceMedium','sessions'),report('pagePath','screenPageViews'),report('eventName','eventCount'),report('sessionCampaignName','sessions')]})});if(!res.ok)return reply('GA4 no disponible: revisa permisos y propiedad.',502);const {reports}=await res.json();return reply(reports.map(r=>({dimension:r.dimensionHeaders[0].name,metric:r.metricHeaders[0].name,rows:(r.rows||[]).map(x=>[x.dimensionValues[0].value,x.metricValues[0].value])})));
+ const res=await fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${env.GA4_PROPERTY_ID}:batchRunReports`,{method:'POST',headers:{Authorization:'Bearer '+access_token,'Content-Type':'application/json'},body:JSON.stringify({requests:[report('sessionSourceMedium','sessions'),report('pagePath','screenPageViews'),report('eventName','eventCount'),report('sessionCampaignName','sessions'),{...report('date','sessions'),limit:90,orderBys:[{dimension:{dimensionName:'date'}}]}]})});if(!res.ok){
+ const failure = await res.json().catch(()=>({}));
+ const code = failure.error?.status || 'UNKNOWN';
+ const message = failure.error?.message || 'Sin detalles';
+ return reply(`GA4 (${res.status} / ${code}): ${message}`,502);
+}const {reports}=await res.json();return reply(reports.map(r=>({dimension:r.dimensionHeaders[0].name,metric:r.metricHeaders[0].name,rows:(r.rows||[]).map(x=>[x.dimensionValues[0].value,x.metricValues[0].value])})));
 }
 export async function business(req,env,path){
  if(req.method==='GET'&&path==='/business')return new Response(page,{headers:{...headers,'Content-Type':'text/html;charset=utf-8'}});
