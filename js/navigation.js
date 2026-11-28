@@ -244,18 +244,3 @@ if (productGrid) {
   window.addEventListener('pageshow',e=>{if(e.persisted){preference=stored();apply()}});
   apply();
 })();
-
-// Rossé conversion tracking v6
-(()=>{
- if(window.rosseTrackWhatsApp)return;
- window.rosseTrackWhatsApp=placement=>{
-  window.dataLayer=window.dataLayer||[];
-  window.dataLayer.push({event:'whatsapp_click',placement,page_path:location.pathname,product_name:document.querySelector('.product h1')?.textContent.trim()||''});
- };
- document.addEventListener('click',e=>{
-  const a=e.target.closest?.('a[href]');if(!a)return;
-  let u;try{u=new URL(a.href)}catch{return}
-  if(!['wa.me','api.whatsapp.com','web.whatsapp.com'].includes(u.hostname))return;
-  window.rosseTrackWhatsApp(a.closest('.rosse-whatsapp-float')?'floating_button':a.closest('#medios-de-pago')?'payment_confirmation':a.closest('.product')?'product_link':a.closest('footer')?'footer':a.closest('header')?'navigation':'content');
- },true);
-})();

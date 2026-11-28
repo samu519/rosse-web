@@ -18,6 +18,7 @@ contactForm.addEventListener('submit', event => {
   if (date) lines.push(`Fecha de entrega: ${date}`);
   const whatsapp = new URL('https://wa.me/573009798063');
   whatsapp.searchParams.set('text', lines.join('\n'));
+  window.rosseTrackWhatsApp?.("contact_form");
   window.location.assign(whatsapp.href);
 });
 contactForm.hidden = false;
