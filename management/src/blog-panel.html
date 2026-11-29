@@ -20,6 +20,7 @@
     #posts { list-style: none; padding: 0 }
     #posts li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid #ebcad8 }
     small { font-weight: 400 }
+    .studio-tools{margin:24px 0;border-top:1px solid #cda8b7;padding-top:12px}.studio-tools img{max-width:100%;height:auto;border-radius:12px}#studio-preview{border:1px solid #cda8b7;padding:16px;border-radius:12px;overflow-wrap:anywhere}#studio-preview figure{margin:16px 0}#studio-preview figcaption{font-size:.85em}
   </style>
 </head>
 <body>
@@ -52,6 +53,7 @@
         <option value="flores">Rosas rosadas</option>
         <option value="ancheta">Ancheta de dulces</option>
       </select></label>
+      <section class="studio-tools"><h2>Estudio editorial</h2><label>Fotografía (JPG, PNG, WebP)<input id="studio-file" type="file" accept="image/jpeg,image/png,image/webp"></label><label>Descripción de la imagen (ALT)<input id="studio-alt" maxlength="200"></label><label>Pie de foto (opcional)<input id="studio-caption" maxlength="300"></label><div class="actions"><button type="button" id="studio-cover">Usar como portada</button><button type="button" id="studio-inline">Insertar en artículo</button><button type="button" id="studio-heading">Añadir subtítulo</button><button type="button" id="studio-quote">Añadir cita</button></div><p id="studio-status" role="status"></p><h3>Vista previa</h3><div id="studio-preview"></div><p id="studio-check"></p></section>
       <div class="actions">
         <button type="button" id="cancel">Volver a artículos</button>
         <button type="submit" value="draft">Guardar borrador</button>
@@ -81,11 +83,14 @@
       current = post;
       form.reset();
       document.querySelector('#editor-title').textContent = post?.title || 'Nuevo artículo';
-      if (post) for (const name of ['title', 'category', 'summary', 'body', 'cover']) form.elements[name].value = post[name];
+      for(const o of [...form.elements.cover.options])if(o.value.startsWith('/media/'))o.remove();
+    if(post?.cover?.startsWith('/media/'))form.elements.cover.add(new Option('Portada personalizada',post.cover));
+    if (post) for (const name of ['title', 'category', 'summary', 'body', 'cover']) form.elements[name].value = post[name];
       form.querySelector('button[value="draft"]').textContent = post?.published_at ? 'Retirar y guardar borrador' : 'Guardar borrador';
       library.hidden = true;
       form.hidden = false;
       form.elements.title.focus();
+      studioPreview();
     }
 
     function showList() {
@@ -141,6 +146,13 @@
       showList();
       if (!entries.length) status.textContent = 'Todavía no hay artículos creados desde el panel.';
     }).catch(error => { status.textContent = error.message; });
+
+    const studioBody=form.elements.body, studioStatus=document.querySelector('#studio-status');
+    function studioInsert(value){const a=studioBody.selectionStart,b=studioBody.selectionEnd;studioBody.setRangeText('\n\n'+value+'\n\n',a,b,'end');studioBody.focus();studioPreview()}
+    function studioPreview(){const out=document.querySelector('#studio-preview');out.replaceChildren();const h=document.createElement('h2');h.textContent=form.elements.title.value;out.append(h);for(const block of studioBody.value.split(/\n\s*\n/)){const m=block.match(/^!\[([^\]\n]{1,200})\]\((\/media\/[a-f0-9-]{36}\.webp)\)(?:\n([^\n]{1,300}))?$/);if(m){const fig=document.createElement('figure'),img=document.createElement('img');img.src=store+m[2];img.alt=m[1];fig.append(img);if(m[3]){const cap=document.createElement('figcaption');cap.textContent=m[3];fig.append(cap)}out.append(fig)}else{const p=document.createElement(block.startsWith('## ')?'h3':block.startsWith('> ')?'blockquote':'p');p.textContent=block.replace(/^(## | > | >|> )/,'');out.append(p)}}document.querySelector('#studio-check').textContent='Palabras (aprox.): '+studioBody.value.trim().split(/\s+/).filter(Boolean).length+' · Fotos insertadas: '+out.querySelectorAll('img').length+' · Revisa originalidad, título, ALT y portada de al menos 1200 px.'}
+    async function studioUpload(asCover){const file=document.querySelector('#studio-file').files[0],alt=document.querySelector('#studio-alt').value.trim(),caption=document.querySelector('#studio-caption').value.trim();if(!file||(!asCover&&!alt)){studioStatus.textContent='Selecciona una imagen y escribe su descripción.';return}if(file.size>25000000){studioStatus.textContent='La imagen supera 25 MB.';return}fieldset.disabled=true;try{const bitmap=await createImageBitmap(file),canvas=document.createElement('canvas'),scale=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.85));if(!blob||blob.type!=='image/webp')throw Error('No se pudo convertir la imagen');const url=await api('/photos',{method:'POST',headers:{'Content-Type':'image/webp'},body:blob});if(!/^\/media\/[a-f0-9-]{36}\.webp$/.test(url))throw Error('Ruta inválida');if(asCover){form.elements.cover.add(new Option('Portada personalizada',url));form.elements.cover.value=url}else studioInsert('!['+alt.replace(/[\]\r\n]/g,' ')+']('+url+')'+(caption?'\n'+caption.replace(/[\r\n]/g,' '):''));studioStatus.textContent='Imagen subida. '+(canvas.width<1200&&asCover?'Portada menor de 1200 px.':'Guarda el artículo para conservar el cambio.');studioPreview()}catch(e){studioStatus.textContent=e.message}finally{fieldset.disabled=false}}
+    document.querySelector('#studio-cover').onclick=()=>studioUpload(true);document.querySelector('#studio-inline').onclick=()=>studioUpload(false);document.querySelector('#studio-heading').onclick=()=>studioInsert('## Subtítulo');document.querySelector('#studio-quote').onclick=()=>studioInsert('> Cita');form.addEventListener('input',studioPreview);
+
   </script>
 </body>
 </html>

@@ -7,6 +7,8 @@ const covers = {
   flores: ["floral-03-foto.webp", "Ramo de rosas rosadas de Rossé"],
   ancheta: ["af01.webp", "Ancheta de dulces de Rossé"]
 };
+const editorialImage = /^\/media\/[a-f0-9-]{36}\.webp$/;
+const coverInfo = value => covers[value] ? ['/img/'+covers[value][0],covers[value][1]] : editorialImage.test(value) ? [value,'Fotografía editorial de Rossé'] : ['/img/ds11.webp','Rossé'];
 const store = "https://rossetienda.online";
 const articlePath = slug => "/revista-" + slug;
 const slugPattern = "[a-z0-9]+(?:-[a-z0-9]+)*";
@@ -35,7 +37,7 @@ export async function blogAdministration(req, env, path) {
   const cover = text(data?.cover);
   if (!title || title.length > 120 || !blogCategories.has(category) ||
       !summary || summary.length > 300 || !body || body.length > 20000 ||
-      !Object.hasOwn(covers, cover) || typeof data?.publish !== "boolean" ||
+      !(Object.hasOwn(covers, cover) || editorialImage.test(cover)) || typeof data?.publish !== "boolean" ||
       !Number.isSafeInteger(data?.revision)) return reply("Revisa los datos del artículo", 400);
 
   const current = creating ? null : await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(slug).first();
@@ -59,6 +61,9 @@ export async function blogAdministration(req, env, path) {
 function articleBody(body, esc) {
   return body.replace(/\r\n?/g, "\n").split(/\n\s*\n/).filter(Boolean).map(block =>
     block.split(/\n(?=## )/).map(part => {
+      const photo=part.match(/^!\[([^\]\n]{1,200})\]\((\/media\/[a-f0-9-]{36}\.webp)\)(?:\n([^\n]{1,300}))?$/);
+      if(photo)return '<figure><img src="'+photo[2]+'" alt="'+esc(photo[1])+'" loading="lazy" decoding="async">'+(photo[3]?'<figcaption>'+esc(photo[3])+'</figcaption>':'')+'</figure>';
+      if(part.startsWith('> '))return '<blockquote>'+esc(part.slice(2))+'</blockquote>';
       if (!part.startsWith("## ")) return "<p>" + esc(part).replace(/\n/g, "<br>") + "</p>";
       const [heading, ...remaining] = part.slice(3).split("\n");
       return "<h2>" + esc(heading) + "</h2>" +
@@ -69,9 +74,9 @@ function articleBody(body, esc) {
 
 function renderArticle(post, esc) {
   const url = store + articlePath(post.slug);
-  const [image, alt] = covers[post.cover];
+  const [image, alt] = coverInfo(post.cover);
   const json = JSON.stringify({"@context": "https://schema.org", "@graph": [
-    {"@type": "BlogPosting", headline: post.title, description: post.summary, image: store + "/img/" + image,
+    {"@type": "BlogPosting", headline: post.title, description: post.summary, image: store + image,
       datePublished: post.published_at, dateModified: post.updated_at, inLanguage: "es-CO", url,
       author: {"@type": "Organization", name: "Rossé", url: store + "/"},
       publisher: {"@id": store + "/#business"}, mainEntityOfPage: {"@id": url}},
@@ -81,17 +86,18 @@ function renderArticle(post, esc) {
   ]}).replace(/</g, "\\u003c");
   const response = new Response(articleTemplate, {headers: {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache"}});
   return new HTMLRewriter()
+    .on("head", {element:e=>e.append('<meta name="robots" content="index, follow, max-image-preview:large">',{html:true})})
     .on("title", {element: e => e.setInnerContent(post.title + " | Rossé")})
     .on('link[rel="canonical"]', {element: e => e.setAttribute("href", url)})
     .on('meta[name="description"], meta[property="og:description"]', {element: e => e.setAttribute("content", post.summary)})
     .on('meta[property="og:title"]', {element: e => e.setAttribute("content", post.title)})
     .on('meta[property="og:url"]', {element: e => e.setAttribute("content", url)})
-    .on('meta[property="og:image"]', {element: e => e.setAttribute("content", store + "/img/" + image)})
+    .on('meta[property="og:image"]', {element: e => e.setAttribute("content", store + image)})
     .on('script[type="application/ld+json"]', {element: e => e.setInnerContent(json, {html: true})})
     .on("main", {element: e => e.setInnerContent(
       '<nav class="editorial-trail" aria-label="Ubicación"><a href="/">Inicio</a><span aria-hidden="true">/</span><a href="/blog/">El arte de regalar</a></nav>' +
       '<article class="editorial-article"><p class="editorial-label">' + esc(post.category) + ' · Por Rossé</p><h1>' + esc(post.title) +
-      '</h1><p class="editorial-standfirst">' + esc(post.summary) + '</p><figure><img src="/img/' + image + '" alt="' + esc(alt) +
+      '</h1><p class="editorial-standfirst">' + esc(post.summary) + '</p><figure><img src="' + image + '" alt="' + esc(alt) +
       '" fetchpriority="high"></figure><div class="editorial-prose">' + articleBody(post.body, esc) +
       '<p><a href="/productos/">Explorar el catálogo de Rossé</a></p></div></article>', {html: true}
     )}).transform(response);
@@ -108,21 +114,22 @@ export async function blogArticle(req, env, url, esc) {
 }
 
 export async function blogIndex(origin, path, env, esc) {
-  const {results} = await env.DB.prepare("SELECT slug, title, category, summary, cover, published_at FROM blog_posts WHERE published_at IS NOT NULL ORDER BY published_at DESC").all();
+  const {results} = await env.DB.prepare("SELECT slug, title, category, summary, cover, published_at, updated_at FROM blog_posts WHERE published_at IS NOT NULL ORDER BY published_at DESC").all();
   if (!results.length) return origin;
   const headers = new Headers(origin.headers);
   for (const name of ["Content-Length", "Content-Encoding", "ETag", "Last-Modified"]) headers.delete(name);
   headers.set("Cache-Control", "no-cache");
 
   if (path === "/sitemap.xml") {
-    const entries = results.map(post => "  <url><loc>" + store + articlePath(post.slug) + "</loc></url>").join("\n");
-    const xml = (await origin.text()).replace("</urlset>", entries + "\n</urlset>");
+    const original=await origin.text();
+    const entries=results.filter(post=>!original.includes('<loc>'+store+articlePath(post.slug)+'</loc>')).map(post=>'<url><loc>'+store+articlePath(post.slug)+'</loc><lastmod>'+new Date(post.updated_at).toISOString()+'</lastmod></url>').join('\n');
+    const xml=original.replace('</urlset>',entries+'\n</urlset>');
     return new Response(xml, {status: origin.status, headers});
   }
 
   const cards = results.map(post => {
-    const [image, alt] = covers[post.cover];
-    return '<article class="editorial-card"><a href="' + articlePath(post.slug) + '"><img src="/img/' + image + '" alt="' + esc(alt) +
+    const [image, alt] = coverInfo(post.cover);
+    return '<article class="editorial-card"><a href="' + articlePath(post.slug) + '"><img src="' + image + '" alt="' + esc(alt) +
       '" loading="lazy"><span class="editorial-label">' + esc(post.category) + '</span><h3>' +
       esc(post.title) + '</h3></a><p>' + esc(post.summary) + '</p><time class="magazine-v6-date" datetime="' + esc(post.published_at) + '">' + esc(post.published_at.slice(0,10)) + '</time></article>';
   }).join("");
