@@ -253,15 +253,26 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(runAutomation(
   catch(error){console.error("Blog index failed",error.message);return origin}
  }
  const categoryMatch=u.pathname.match(/^\/productos\/([a-z0-9-]+)(?:\.html|\/)?$/);
- if(req.method==='GET'&&categoryMatch&&categoryMatch[1]!=='index'){
+ if(['GET','HEAD'].includes(req.method)&&categoryMatch&&categoryMatch[1]!=='index'){
   const rows=await categoryRows(env),row=rows.find(r=>r.slug===categoryMatch[1]);
-  if(row&&row.revision>0){
+  if(row&&(row.revision>0||!Object.hasOwn(categories,row.slug))){
    try{
     const changes=await edits(env),catalog=[...new Map([...originals,...changes]).values()];
     const labels=Object.fromEntries(rows.map(r=>[r.slug,r.name]));
     const cards=catalog.filter(p=>!p.deleted&&(p.category===row.slug||p.secondaryCategories?.includes(row.slug))).map(p=>listing(p,labels)).join('');
-    const template=await fetch(new Request(new URL('/productos/index.html',u),req));
-    if(template.ok)return categoryPage(template,row,rows,cards);
+    const template=await fetch(new URL('/productos/',u),{
+      method:'GET',
+      redirect:'follow'
+    });
+    if(template.ok){
+      const response=categoryPage(template,row,rows,cards);
+      if(req.method==='HEAD')return new Response(null,{
+        status:response.status,headers:response.headers
+      });
+      return response;
+    }
+    console.error('Category template failed',template.status);
+    return reply('No se pudo cargar la plantilla de categoría',503);
    }catch(e){console.error('Category render failed',e.name);if(!Object.hasOwn(categories,row.slug))return reply('Categoría temporalmente no disponible',503);}
   }
  }
