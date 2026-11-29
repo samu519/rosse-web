@@ -1,3 +1,4 @@
+import {liveSitemap} from './sitemap.js';
 import {suite, shellResponse, categoryRows, categoryFilters, categoryPage, categoryOptions} from './suite.js';
 import {clubAdmin} from './club-admin.js';
 import {automation,runAutomation} from './automation.js';
@@ -240,16 +241,11 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(runAutomation(
    if(article)return article;
   }catch(error){console.error("Blog read failed",error.message);return reply("La revista no está disponible en este momento",503)}
  }
- if(req.method==="GET" && ["/blog", "/blog/", "/blog/index.html", "/sitemap.xml"].includes(u.pathname)){
+ if(u.pathname==="/sitemap.xml" && ["GET","HEAD"].includes(req.method))return liveSitemap(req,env,originals,edits,categories,productPath);
+ if(req.method==="GET" && ["/blog", "/blog/", "/blog/index.html"].includes(u.pathname)){
   const origin=await fetch(req);
   if(!origin.ok)return origin;
-  try{
-   const response=await blogIndex(origin,u.pathname,env,esc);
-   if(u.pathname!=='/sitemap.xml'||!response.ok)return response;
-   const rows=await categoryRows(env),changes=await edits(env),catalog=[...new Map([...originals,...changes]).values()];
-   let xml=await response.text();for(const row of rows){const loc=store+'/productos/'+row.slug;if(row.visible&&catalog.some(p=>!p.deleted&&(p.category===row.slug||p.secondaryCategories?.includes(row.slug)))&&!xml.includes('<loc>'+loc+'</loc>'))xml=xml.replace('</urlset>','<url><loc>'+loc+'</loc></url></urlset>');}
-   const h=new Headers(response.headers);h.delete('Content-Length');h.delete('ETag');h.set('Cache-Control','no-cache');return new Response(xml,{status:response.status,headers:h});
-  }
+  try{return await blogIndex(origin,u.pathname,env,esc);}
   catch(error){console.error("Blog index failed",error.message);return origin}
  }
  const categoryMatch=u.pathname.match(/^\/productos\/([a-z0-9-]+)(?:\.html|\/)?$/);
