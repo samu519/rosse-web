@@ -16,8 +16,39 @@ export async function suite(req,env,path){const db=env.DB;try{
  if(req.headers.get('Origin')!==new URL(req.url).origin)return json('Origen inválido',403);
  if(!req.headers.get('Content-Type')?.startsWith('application/json'))return json('Formato inválido',415);
  const raw=await req.text();if(raw.length>10000)return json('Solicitud demasiado grande',413);const d=JSON.parse(raw),slug=d.slug;
- const fields=['name','description','seo_title','seo_description','cover'];const limits=[100,500,120,300,250];if(typeof slug!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||slug.length>60||['index','productos','todos','buscar','api'].includes(slug)||!fields.every((k,i)=>typeof d[k]==='string'&&d[k].length<=limits[i])||!d.name.trim()||!Number.isSafeInteger(d.position)||d.position<0||d.position>9999||![0,1].includes(d.visible)||!Number.isSafeInteger(d.revision)||d.revision<0)return json('Revisa los datos',400);
- if(d.cover&&!/^\/(?:img\/[a-zA-Z0-9._/-]+\.(?:webp|jpg|jpeg|png)|media\/[a-f0-9-]{36}\.webp)$/.test(d.cover)||d.cover.includes('..'))return json('Ruta de imagen inválida',400);
+ const fields=['name','description','seo_title','seo_description','cover'];
+ const limits=[100,500,120,300,250];
+ const labels=['Nombre','Descripción','Título SEO','Descripción SEO','Portada'];
+
+ if(typeof slug!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||slug.length>60||['index','productos','todos','buscar','api'].includes(slug))
+   return json('URL inválida: usa letras minúsculas, números y guiones, sin espacios ni tildes.',400);
+
+ for(let i=0;i<fields.length;i++){
+   const k=fields[i];
+   if(typeof d[k]!=='string')
+     return json(labels[i]+': formato inválido.',400);
+   d[k]=d[k].trim();
+ }
+
+ d.cover=d.cover.replace(/^https:\/\/(www\.)?rossetienda\.online(?=\/)/i,'');
+ if(/^(img|media)\//.test(d.cover))
+   d.cover='/'+d.cover;
+
+ for(let i=0;i<fields.length;i++){
+   if(d[fields[i]].length>limits[i])
+     return json(labels[i]+': máximo '+limits[i]+' caracteres.',400);
+ }
+
+ if(!d.name) return json('El nombre es obligatorio.',400);
+ if(!Number.isSafeInteger(d.position)||d.position<0||d.position>9999)
+   return json('El orden debe ser un número entero entre 0 y 9999.',400);
+ if(![0,1].includes(d.visible))
+   return json('Selecciona una opción de visibilidad válida.',400);
+ if(!Number.isSafeInteger(d.revision)||d.revision<0)
+   return json('Recarga la categoría antes de guardarla.',400);
+
+ if((d.cover&&!/^\/(?:img\/[a-zA-Z0-9._/-]+\.(?:webp|jpg|jpeg|png)|media\/[a-f0-9-]{36}\.webp)$/.test(d.cover))||d.cover.includes('..'))
+   return json('Portada inválida. Ejemplo: /img/studio.png',400);
  const values=fields.map(k=>d[k].trim());const args=[...values,d.position,d.visible];const result=d.revision===0?await db.prepare('INSERT OR IGNORE INTO suite_categories(slug,name,description,seo_title,seo_description,cover,position,visible) VALUES(?,?,?,?,?,?,?,?)').bind(slug,...args).run():await db.prepare('UPDATE suite_categories SET name=?,description=?,seo_title=?,seo_description=?,cover=?,position=?,visible=?,revision=revision+1 WHERE slug=? AND revision=?').bind(...args,slug,d.revision).run();return result.meta.changes?json('Guardado'):json('Categoría desactualizada o ya existente',409);
  }catch(e){console.error('Suite operation failed',e.name);return json('No se pudo cargar o guardar. Revisa la migración.',503);}}
 export function categoryFilters(response,rows,current){const links='<a href="/productos/"'+(!current?' aria-current="page"':'')+'>Todos</a>'+rows.filter(r=>r.visible||r.slug===current).map(r=>`<a href="/productos/${r.slug}"${r.slug===current?' aria-current="page"':''}>${esc(r.name)}</a>`).join('');return new HTMLRewriter().on('main .filters',{element(e){e.setInnerContent(links,{html:true})}}).transform(response);}
