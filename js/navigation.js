@@ -2,6 +2,13 @@
   const header = document.querySelector('.site-header');
   const button = header.querySelector('.menu-toggle');
   const nav = header.querySelector('nav');
+  const route = location.pathname.replace(/\/index\.html$/, '/').replace(/\.html$/, '').replace(/\/$/, '') || '/';
+  const accountPage = route === '/login' || route.startsWith('/login/');
+  const productPage = route === '/productos' || route.startsWith('/productos/') || /^\/regalo-[a-f0-9-]{36}$/.test(route);
+  if(accountPage){
+    header.classList.add('rosse-account-page');
+    header.querySelectorAll('[aria-current]').forEach(a=>a.removeAttribute('aria-current'));
+  }
   const contactLink = nav.querySelector('a[href="/contacto"]');
   if (contactLink) {
     for (const button of header.querySelectorAll('.mobile-contact, .pill')) {
@@ -24,6 +31,7 @@
   momentsLink.className = 'rosse-round-action rosse-account-action';
   momentsLink.title = 'Mi cuenta';
   momentsLink.setAttribute('aria-label','Mi cuenta');
+  if(accountPage) momentsLink.setAttribute('aria-current',route==='/login/mi-cuenta'?'page':'location');
   momentsLink.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg>';
   const actions = document.createElement('div');
   actions.className='rosse-round-actions';
@@ -54,11 +62,11 @@
     const link = document.createElement('a');
     link.href = page === 'productos' ? '/productos/' : '/productos/' + page;
     link.textContent = label;
-    if (page === currentPage) link.setAttribute('aria-current', 'page');
+    if (productPage && !accountPage && (page === 'productos' ? route === '/productos' : route === '/productos/' + page)) link.setAttribute('aria-current', 'page');
     categoryLinks.append(link);
   }
   productsMenu.append(productsSummary, categoryLinks);
-  if (productsLink.hasAttribute('aria-current') || categoryLinks.querySelector('[aria-current]')) {
+  if (productPage && !accountPage) {
     productsMenu.classList.add('products-menu-active');
   }
   productsLink.replaceWith(productsMenu);

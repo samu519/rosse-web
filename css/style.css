@@ -1129,3 +1129,10 @@ html[data-rosse-theme="dark"] .site-header .rosse-theme-popup{background:#30232c
 .site-header .rosse-theme-popup .rosse-theme-segments{background:#0000000d;border-color:currentColor}
 .site-header .rosse-theme-popup .rosse-theme-segments button{width:40px;height:40px}
 @media(width < 1024px){.site-header.home-header.menu-ready{width:min(94%,760px);gap:4px;padding-inline:10px 5px}.site-header.home-header .rosse-round-actions{order:0;margin-left:auto;gap:4px}.site-header.home-header .rosse-round-actions .rosse-round-action{width:36px;height:36px;min-width:36px;flex-basis:36px}.site-header.home-header .menu-toggle{order:2;flex-shrink:0}.site-header.home-header .brand{min-width:0}.site-header.home-header .official-mark{width:clamp(72px,22vw,108px)}}
+
+/* Rossé 3.1.1: shared account navigation */
+.site-header.home-header.rosse-account-page .rosse-round-actions .rosse-account-action[aria-current]{background:#ffe5ef;color:#81264c;box-shadow:0 0 0 1px #fff6}
+.site-header.home-header.rosse-account-page .rosse-round-actions .rosse-account-action[aria-current]:hover{background:#fff0f5;color:#81264c}
+.site-header.home-header nav a,.site-header.home-header nav .products-menu>summary{color:inherit}
+.site-header.home-header nav a:hover,.site-header.home-header nav a[aria-current],.site-header.home-header nav .products-menu-active>summary{background:var(--blush);color:var(--berry)}
+.site-header.home-header nav a.mobile-contact{color:#fff;background:var(--raspberry)}
