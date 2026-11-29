@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS club_welcome(customer_id TEXT PRIMARY KEY REFERENCES crm_customers(id), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS club_invites(customer_id TEXT PRIMARY KEY REFERENCES crm_customers(id), token_hash TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL);
+CREATE TRIGGER IF NOT EXISTS club_invalidate_invite AFTER UPDATE OF account_id ON crm_customers WHEN NEW.account_id IS NOT NULL BEGIN DELETE FROM club_invites WHERE customer_id=NEW.id; END;
+CREATE TABLE IF NOT EXISTS club_config(id INTEGER PRIMARY KEY CHECK(id=1), reward TEXT NOT NULL);
+INSERT OR IGNORE INTO club_config VALUES(1,'');
+CREATE TABLE IF NOT EXISTS club_redemptions(id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES crm_customers(id), reward TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS club_redemptions_customer ON club_redemptions(customer_id);
+CREATE TABLE IF NOT EXISTS club_order_times(order_id TEXT PRIMARY KEY REFERENCES crm_orders(id), delivery_time TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS club_requests(id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES crm_customers(id), title TEXT NOT NULL, due TEXT NOT NULL, delivery_time TEXT NOT NULL, notes TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','declined')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE VIEW IF NOT EXISTS club_counts AS SELECT c.id customer_id, (SELECT COUNT(*) FROM crm_orders o WHERE o.customer_id=c.id AND o.status='delivered' AND o.amount>0 AND COALESCE((SELECT SUM(amount) FROM crm_payments WHERE order_id=o.id),0)>=o.amount) purchases, (SELECT COUNT(*) FROM club_welcome w WHERE w.customer_id=c.id) welcome, (SELECT COUNT(*) FROM club_redemptions r WHERE r.customer_id=c.id) redeemed FROM crm_customers c;

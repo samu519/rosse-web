@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS customer_favourites(usuario_id INTEGER NOT NULL REFERENCES usuarios(id), path TEXT NOT NULL, name TEXT NOT NULL, image TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(usuario_id,path));

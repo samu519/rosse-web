@@ -1,6 +1,6 @@
 // Shared navigation and session helpers. API remains authoritative.
 const $ = id => document.getElementById(id);
-const accountRoutes = new Set(['/login/mi-cuenta','/login/mis-momentos','/login/mi-perfil']);
+const accountRoutes = new Set(['/login/mi-cuenta','/login/mis-momentos','/login/mi-perfil','/login/club','/login/mis-pedidos','/login/mis-favoritos']);
 function safeNext(value) { return accountRoutes.has(value) ? value : '/login/mi-cuenta'; }
 function currentRoute() { return safeNext(location.pathname.replace(/\.html$/, '')); }
 function goLogin() { location.replace('/login/login?next=' + encodeURIComponent(currentRoute())); }
