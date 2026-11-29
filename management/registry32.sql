@@ -1,0 +1,2 @@
+CREATE TABLE IF NOT EXISTS notification_reads (usuario_id INTEGER NOT NULL REFERENCES usuarios(id), notice_key TEXT NOT NULL, read_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(usuario_id,notice_key));
+CREATE TABLE IF NOT EXISTS notification_preferences (usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id), email_reminders INTEGER NOT NULL DEFAULT 0 CHECK(email_reminders IN(0,1)), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);

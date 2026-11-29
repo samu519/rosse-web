@@ -1,5 +1,6 @@
 import {suite, shellResponse, categoryRows, categoryFilters, categoryPage, categoryOptions} from './suite.js';
 import {clubAdmin} from './club-admin.js';
+import {automation,runAutomation} from './automation.js';
 import {business} from './business.js';
 import {crm} from './crm.js';
 import storefrontRoutes from "./storefront-routes.json";
@@ -39,6 +40,7 @@ async function administration(req,env,path){
   const limit=await env.LOGIN_LIMIT.limit({key:req.headers.get("CF-Connecting-IP")||"local"});
   return limit.success ? new Response("Inicia sesión con tu correo y contraseña",{status:401,headers:{"WWW-Authenticate":'Basic realm="Rossé", charset="UTF-8"',"Cache-Control":"no-store"}}) : reply("Intenta de nuevo en un minuto",429);
  }
+ if(path==="/automation" || path.startsWith("/automation/api/")) return automation(req,env,path);
  if(path==="/club-admin" || path.startsWith("/club-admin/api/")) return clubAdmin(req,env,path);
  if(path==="/suite" || path.startsWith("/suite/api/")) return suite(req,env,path);
  if(path==="/business" || path.startsWith("/business/api/")) return business(req,env,path);
@@ -215,7 +217,7 @@ function render(origin,path,changes){
  }
  const response=rw.transform(origin);response.headers.set("Cache-Control","no-cache");response.headers.delete("ETag");return response;
 }
-export default {async fetch(req,env){
+export default {async scheduled(controller,env,ctx){ctx.waitUntil(runAutomation(env).then(r=>console.log("Rossé automation",JSON.stringify(r))).catch(e=>console.error("Rossé automation failed",e.name)));},async fetch(req,env){
  const u=new URL(req.url);
  if(u.hostname===admin){
   let response=await administration(req,env,u.pathname);
