@@ -20,8 +20,18 @@
   }
   const momentsLink = document.createElement('a');
   momentsLink.href = '/login/mi-cuenta';
-  momentsLink.textContent = 'Mi Rossé';
-  nav.append(momentsLink);
+  momentsLink.textContent = 'Mi cuenta';
+  momentsLink.className = 'rosse-round-action rosse-account-action';
+  momentsLink.title = 'Mi cuenta';
+  momentsLink.setAttribute('aria-label','Mi cuenta');
+  momentsLink.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg>';
+  const actions = document.createElement('div');
+  actions.className='rosse-round-actions';
+  const search=header.querySelector('.nav-search');
+  if(search){search.classList.add('rosse-round-action');search.title='Buscar productos';actions.append(search)}
+  actions.append(momentsLink);
+  header.insertBefore(actions,button);
+  // Rossé compact account controls v1
   const compactNavigation = matchMedia('(width < 1024px)');
   const productsLink = nav.querySelector('a[href="/productos/"]');
   const productsMenu = document.createElement('details');
@@ -228,7 +238,16 @@ if (productGrid) {
     b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
     b.addEventListener('click',()=>{preference=value;try{localStorage.setItem(key,value)}catch{}apply(true)});group.append(b);
   }
-  control.append(title,group);if(nav&&!nav.querySelector('.rosse-theme-control'))nav.append(control);
+  const actions=document.querySelector('.rosse-round-actions');
+  const toggle=document.createElement('button');toggle.type='button';toggle.className='rosse-round-action rosse-theme-toggle';toggle.setAttribute('aria-label','Cambiar tema');toggle.title='Cambiar tema';toggle.setAttribute('aria-expanded','false');
+  control.classList.add('rosse-theme-popup');control.hidden=true;control.append(title,group);
+  if(actions){const wrap=document.createElement('div');wrap.className='rosse-theme-wrap';wrap.append(toggle,control);actions.insertBefore(wrap,actions.querySelector('.rosse-account-action'));}
+  else if(nav){control.hidden=false;nav.append(control)}
+  function closeTheme(){control.hidden=true;toggle.setAttribute('aria-expanded','false')}
+  toggle.onclick=()=>{control.hidden=!control.hidden;toggle.setAttribute('aria-expanded',String(!control.hidden))};
+  group.addEventListener('click',e=>{if(e.target.closest('button')&&actions){closeTheme();toggle.focus()}});
+  document.addEventListener('click',e=>{if(actions&&!control.contains(e.target)&&!toggle.contains(e.target))closeTheme()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!control.hidden&&actions){closeTheme();toggle.focus()}});
   function apply(animate=false){
     const theme=preference==='system'?(system.matches?'dark':'light'):preference;
     if(animate&&root.dataset.rosseTheme!==theme&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -237,6 +256,7 @@ if (productGrid) {
       void root.offsetWidth;timer=setTimeout(()=>root.classList.remove('rosse-theme-changing'),260);
     }
     root.dataset.rosseTheme=theme;
+    toggle.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+choices.find(c=>c[0]===preference)[2]+'</svg>';
     for(const b of group.children)b.setAttribute('aria-pressed',String(b.dataset.themeChoice===preference));
   }
   system.addEventListener('change',()=>{if(preference==='system')apply(true)});

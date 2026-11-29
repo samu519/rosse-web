@@ -1115,3 +1115,17 @@ html[data-rosse-theme="dark"] .rosse-theme-segments button[aria-pressed=true]{ba
 @media(hover:hover){.rosse-whatsapp-float:hover{transform:translateY(-3px);box-shadow:0 8px 24px #003d2548}}
 @media(max-width:680px){.rosse-whatsapp-float{width:56px;padding:0}.rosse-whatsapp-float span{display:none}}
 @media(prefers-reduced-motion:reduce){.rosse-theme-segments button,.rosse-whatsapp-float{transition:none!important;transform:none!important}}
+
+/* Rossé compact account controls v1 */
+.site-header.home-header .rosse-round-actions{display:flex;align-items:center;gap:5px;order:1;flex:0 0 auto;margin-left:4px;color:white}
+.site-header.home-header .rosse-round-actions .rosse-round-action{display:grid;place-items:center;width:38px;height:38px;min-width:38px;flex:0 0 38px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(35,0,20,.24);color:#fff;text-decoration:none;cursor:pointer;box-shadow:none}
+.site-header.home-header .rosse-round-actions .rosse-round-action:hover{background:rgba(35,0,20,.42);color:white;text-decoration:none}
+.site-header .rosse-round-action:focus-visible{outline:2px solid white;outline-offset:2px}
+.site-header .rosse-round-action svg{width:19px;height:19px;display:block}
+.site-header .rosse-theme-wrap{position:relative;flex:none}
+.site-header .rosse-theme-popup[hidden]{display:none!important}
+.site-header .rosse-theme-popup{position:absolute;right:0;top:calc(100% + 12px);z-index:30;background:#fff7fa;color:#672043;border:1px solid #e7b7cc;border-radius:16px;padding:12px;box-shadow:0 8px 25px #30102235;display:grid;gap:6px;min-width:max-content}
+html[data-rosse-theme="dark"] .site-header .rosse-theme-popup{background:#30232c;color:#f8e9ef;border-color:#694456}
+.site-header .rosse-theme-popup .rosse-theme-segments{background:#0000000d;border-color:currentColor}
+.site-header .rosse-theme-popup .rosse-theme-segments button{width:40px;height:40px}
+@media(width < 1024px){.site-header.home-header.menu-ready{width:min(94%,760px);gap:4px;padding-inline:10px 5px}.site-header.home-header .rosse-round-actions{order:0;margin-left:auto;gap:4px}.site-header.home-header .rosse-round-actions .rosse-round-action{width:36px;height:36px;min-width:36px;flex-basis:36px}.site-header.home-header .menu-toggle{order:2;flex-shrink:0}.site-header.home-header .brand{min-width:0}.site-header.home-header .official-mark{width:clamp(72px,22vw,108px)}}
