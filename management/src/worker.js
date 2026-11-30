@@ -226,6 +226,13 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(runAutomation(
   return shellResponse(response,u.pathname);
  }
  if(u.hostname!==new URL(store).hostname)return reply("Dominio desconocido",404);
+ if(u.pathname==='/api/order-catalog'&&req.method==='GET'){
+  try{
+   const changes=await edits(env),rows=await categoryRows(env),labels=Object.fromEntries(rows.map(r=>[r.slug,r.name]));
+   const items=[...new Map([...originals,...changes]).values()].filter(p=>!p.deleted).map(p=>({id:p.id,name:p.name,category:labels[p.category]||p.category,path:productPath(p.id),image:p.photos?.[0]?imagePath(p.photos[0]):''})).sort((a,b)=>a.name.localeCompare(b.name,'es'));
+   return reply({products:items});
+  }catch(e){console.error('Order catalog failed',e.name);return reply({error:'Catálogo temporalmente no disponible'},503)}
+ }
  if(u.pathname==="/api/home-slider" && req.method==="GET"){let catalog=products;try{catalog=[...new Map([...originals,...await edits(env)]).values()]}catch(e){console.error("Slider catalogue unavailable",e.message)}return sliderPublic(env,catalog,productPath);}
  const legacyPath = storefrontRoutes[u.pathname.replace(/\.html$/, "").replace(/\/$/, "")];
  if (legacyPath && ["GET", "HEAD"].includes(req.method)) {
