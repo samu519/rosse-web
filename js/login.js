@@ -76,4 +76,4 @@ async function loadCaptcha() {
   });
 }
 
-(async()=>{try{await Rossé.session();location.replace(next);return;}catch(e){if(!isUnauth(e)){setStatus(e.message);return;}}try{config=await rosseRequest('/auth/config');if(regNote)regNote.textContent=config.publico?'Usa al menos 15 caracteres para tu contraseña.':'Mínimo 15 caracteres. Registro limitado a beta privada.';await loadCaptcha();$('content').hidden=false;show('login');}catch(e){setStatus(e.message+' · Recarga para reintentar.');}})();
+(async()=>{try{await Rossé.session();location.replace(next);return;}catch(e){if(!isUnauth(e)){setStatus(e.message);return;}}try{config=await rosseRequest('/auth/config');if(regNote)regNote.textContent=config.publico?'Usa al menos 15 caracteres para tu contraseña.':'Mínimo 15 caracteres. Registro limitado a beta privada.';await loadCaptcha();$('content').hidden=false;show(new URLSearchParams(location.search).get('register')==='1'?'register':'login');}catch(e){setStatus(e.message+' · Recarga para reintentar.');}})();

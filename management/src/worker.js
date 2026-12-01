@@ -148,7 +148,7 @@ function listing(p,labels=categories){
  return `<article class="listing" data-occasion="" data-price="${salePrice(p)??""}"><a class="card" id="${p.id}" href="${productPath(p.id)}"><img loading="lazy" src="${esc(imagePath(p.photos[0]))}" alt="${esc(p.name)}"><small>${esc(labels[p.category]??p.category)}</small><h3>${esc(p.name)}</h3><p class="card-price">${priceMarkup(p)}</p></a>${contents(p,"Qué incluye")}</article>`;
 }
 function newDetail(p){
- return `<main class="catalog"><a href="/productos/${p.category}">‹ ${esc(categories[p.category]??p.category)}</a><section class="product"><div><img class="portrait" src="${esc(imagePath(p.photos[0]))}" alt="${esc(p.name)}">${photos(p)}</div><div><small>${esc(categories[p.category]??p.category)}</small><h1>${esc(p.name)}</h1><p class="product-price">${priceMarkup(p)}${p.price===null?"":" <span>COP</span>"}</p><a class="btn order-link" href="${esc(whatsapp(p))}">Consultar por WhatsApp</a><details class="order-form" hidden><summary>Preparar consulta por WhatsApp</summary><form><label for="order-date">Fecha de entrega</label><input id="order-date" name="fecha" type="date"><label for="order-preferences">Preferencias o mensaje para la tarjeta</label><textarea id="order-preferences" name="preferencias" maxlength="500"></textarea><button class="btn" type="submit">Abrir WhatsApp</button></form></details>${contents(p,"Qué incluye")}</div></section><script src="/js/order-form.js?v=insights1" defer></script><script src="/js/gallery.js"></script></main>`;
+ return `<main class="catalog"><a href="/productos/${p.category}">‹ ${esc(categories[p.category]??p.category)}</a><section class="product"><div><img class="portrait" src="${esc(imagePath(p.photos[0]))}" alt="${esc(p.name)}">${photos(p)}</div><div><small>${esc(categories[p.category]??p.category)}</small><h1>${esc(p.name)}</h1><p class="product-price">${priceMarkup(p)}${p.price===null?"":" <span>COP</span>"}</p><a class="btn order-link" href="${esc(whatsapp(p))}">Consultar por WhatsApp</a><details class="order-form" hidden><summary>Preparar consulta por WhatsApp</summary><form><label for="order-date">Fecha de entrega</label><input id="order-date" name="fecha" type="date"><label for="order-preferences">Preferencias o mensaje para la tarjeta</label><textarea id="order-preferences" name="preferencias" maxlength="500"></textarea><button class="btn" type="submit">Abrir WhatsApp</button></form></details><a class="btn rosse-order-request-link" href="/login/mis-pedidos?product=${encodeURIComponent(productPath(p.id))}">Hacer solicitud de pedido</a>${contents(p,"Qué incluye")}</div></section><script src="/js/order-form.js?v=insights1" defer></script><script src="/js/gallery.js"></script></main>`;
 }
 function render(origin,path,changes){
  const rw=new HTMLRewriter();
@@ -281,7 +281,7 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(runAutomation(
  }
  const page=pageId(u.pathname);
  const dynamic=newId.test(page) && /^\/[^/]+$/.test(u.pathname);
- const origin=await fetch(dynamic?new Request(new URL("/productos/desayunos/desayuno-mini",u),req):req);
+ const origin=await fetch(dynamic?new Request(new URL("/productos/desayunos/desayuno-mini",u),{method:req.method,redirect:"follow"}):req);
  if(!origin.ok || req.method!=="GET" || !origin.headers.get("Content-Type")?.includes("text/html"))return origin;
  try{
   const changes=await edits(env), current=changes.get(page);

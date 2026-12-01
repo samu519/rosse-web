@@ -1136,3 +1136,6 @@ html[data-rosse-theme="dark"] .site-header .rosse-theme-popup{background:#30232c
 .site-header.home-header nav a,.site-header.home-header nav .products-menu>summary{color:inherit}
 .site-header.home-header nav a:hover,.site-header.home-header nav a[aria-current],.site-header.home-header nav .products-menu-active>summary{background:var(--blush);color:var(--berry)}
 .site-header.home-header nav a.mobile-contact{color:#fff;background:var(--raspberry)}
+
+/* Rossé order link 3.5 */
+.product .rosse-order-request-link{display:flex;justify-content:center;align-items:center;width:100%;box-sizing:border-box;margin:12px 0;text-align:center;min-height:44px;text-decoration:none;}
