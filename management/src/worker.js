@@ -1,3 +1,4 @@
+import {businessAppAsset,businessAppPage} from './business-app.js';
 import {liveSitemap} from './sitemap.js';
 import {suite, shellResponse, categoryRows, categoryFilters, categoryPage, categoryOptions} from './suite.js';
 import {clubAdmin} from './club-admin.js';
@@ -221,9 +222,11 @@ function render(origin,path,changes){
 export default {async scheduled(controller,env,ctx){ctx.waitUntil(runAutomation(env).then(r=>console.log("Rossé automation",JSON.stringify(r))).catch(e=>console.error("Rossé automation failed",e.name)));},async fetch(req,env){
  const u=new URL(req.url);
  if(u.hostname===admin){
+  const appAsset=businessAppAsset(req,u.pathname);
+  if(appAsset)return appAsset;
   let response=await administration(req,env,u.pathname);
   if(req.method==='GET'&&u.pathname==='/catalogo'&&response.ok)response=categoryOptions(response,await categoryRows(env));
-  return shellResponse(response,u.pathname);
+  return businessAppPage(shellResponse(response,u.pathname));
  }
  if(u.hostname!==new URL(store).hostname)return reply("Dominio desconocido",404);
  if(u.pathname==='/api/order-catalog'&&req.method==='GET'){
