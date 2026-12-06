@@ -133,7 +133,7 @@ function contents(p,label){
 }
 function photos(p){
  const all=[...p.photos,...(p.sheet?[p.sheet]:[])];
- return '<div class="thumbs">'+all.map((src,i)=>`<button type="button" aria-label="${src===p.sheet?"Ficha del catálogo":"Foto "+(i+1)}" aria-pressed="${i===0}" ${src===p.sheet?"data-catalog":""}><img src="${esc(imagePath(src))}" alt=""></button>`).join("")+'</div>';
+ return '<div class="thumbs">'+all.map((src,i)=>`<button type="button" aria-label="${src===p.sheet?"Ficha del catálogo":"Foto "+(i+1)}" aria-pressed="${i===0}" ${src===p.sheet?"data-catalog":""}><img src="${esc(imagePath(src))}" alt="${esc(src===p.sheet?"Ficha del catálogo de "+p.name:p.name+", foto "+(i+1))}"></button>`).join("")+'</div>';
 }
 function whatsapp(p){
  return "https://wa.me/573009798063?text="+encodeURIComponent(`Hola, Rossé. Me interesa ${p.name}${salePrice(p)===null?"":" ("+(p.priceMode==="base"?"desde ":"")+money(salePrice(p))+" COP)"}. ¿Me confirman disponibilidad y el total con entrega?`);
