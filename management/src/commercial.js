@@ -15,7 +15,7 @@ export function commercialPage(response,url,rows,catalog){
  const current=url.pathname.match(/^\/productos\/([a-z0-9-]+)(?:\.html|\/)?$/)?.[1];
  const rw=new HTMLRewriter();
  const metadata=JSON.stringify(visible.map(r=>[r.slug,r.name]));
- rw.on('head',{element(e){e.append('<meta name="rosse-commercial-categories" content="'+esc(metadata)+'">'+style,{html:true})}});
+ rw.on('head',{element(e){e.append('<meta name="rosse-commercial-categories" content="'+esc(metadata)+'">'+style+'<link rel="stylesheet" href="/css/mobile-shopping.css?v=41"><script src="/js/mobile-shopping.js?v=41" defer></script>',{html:true})}});
  rw.on('script[src]',{element(e){const src=e.getAttribute('src');if(src&&/^\/js\/navigation\.js(?:\?.*)?$/.test(src))e.setAttribute('src','/js/navigation.js?v=commercial40');if(src&&/^\/js\/order-form\.js(?:\?.*)?$/.test(src))e.setAttribute('src','/js/order-form.js?v=commercial40')}});
  rw.on('a[href]',{element(e){let target;try{target=new URL(e.getAttribute('href'),url)}catch{return}if(target.origin!==SITE)return;const slug=target.pathname.match(/^\/productos\/([a-z0-9-]+)(?:\.html|\/)?$/)?.[1];if(slug&&known.has(slug)&&!allowed.has(slug)&&slug!==current)e.remove()}});
  // Existing ordering form remains accessible. WhatsApp stays the primary action.
