@@ -97,25 +97,7 @@
   window.addEventListener('pageshow', () => setOpen(false));
 })();
 
-const mobileHome = document.querySelector('.home-opening') && matchMedia('(max-width:680px)').matches;
-if (document.readyState !== 'complete' && !mobileHome) {
-  const veil = document.createElement('dialog');
-  veil.className = 'page-loader';
-  veil.setAttribute('aria-label', 'Cargando página');
-  veil.addEventListener('cancel', event => event.preventDefault());
-  document.body.append(veil);
-  veil.showModal();
-  function finishLoading() {
-    veil.close();
-    veil.remove();
-  }
-  window.addEventListener('load', finishLoading, {once: true});
-  window.addEventListener('pagereveal', event => {
-    if (event.viewTransition && veil.open) finishLoading();
-  }, {once: true});
-  window.addEventListener('pagehide', finishLoading, {once: true});
-}
-
+// Rossé 4.1.1: do not block browsing while assets load.
 const footerMap = document.querySelector('iframe[data-map-src]');
 if (footerMap) {
   const loadMap = () => { footerMap.src = footerMap.dataset.mapSrc; };
@@ -217,7 +199,7 @@ if (productGrid) {
 
 // Rossé floating WhatsApp
 (()=>{
- if(document.querySelector('.rosse-whatsapp-float'))return;
+ if(document.querySelector('.rosse-whatsapp-float, main .product'))return;
  const a=document.createElement('a');a.className='rosse-whatsapp-float';
  a.href=document.querySelector('.order-link')?.href || 'https://wa.me/573009798063?text=Hola%2C%20Ross%C3%A9.%20Quisiera%20consultar%20sobre%20un%20regalo.';
  a.setAttribute('aria-label','Consultar por WhatsApp');a.title='Consultar por WhatsApp';
@@ -225,46 +207,15 @@ if (productGrid) {
  document.body.append(a);
 })();
 
-// Rossé theme selector v2
-(() => {
-  const key='rosse-theme', root=document.documentElement;
-  const system=matchMedia('(prefers-color-scheme: dark)');
-  const choices=[['light','Claro','<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>'],['dark','Oscuro','<path d="M20.5 14.2A8.8 8.8 0 0 1 9.8 3.5 8.8 8.8 0 1 0 20.5 14.2Z"/>'],['system','Sistema','<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>']];
-  const normalize=v=>choices.some(c=>c[0]===v)?v:'system';
-  function stored(){try{return normalize(localStorage.getItem(key))}catch{return 'system'}}
-  let preference=stored(), timer;
-  const nav=document.querySelector('.site-header nav');
-  const control=document.createElement('div');control.className='rosse-theme-control';
-  const title=document.createElement('span');title.className='rosse-theme-label';title.textContent='Apariencia';
-  const group=document.createElement('div');group.className='rosse-theme-segments';group.setAttribute('role','group');group.setAttribute('aria-label','Apariencia de Rossé');
-  for(const [value,label,path] of choices){
-    const b=document.createElement('button');b.type='button';b.dataset.themeChoice=value;b.title=label;b.setAttribute('aria-label',label);
-    b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
-    b.addEventListener('click',()=>{preference=value;try{localStorage.setItem(key,value)}catch{}apply(true)});group.append(b);
-  }
-  const actions=document.querySelector('.rosse-round-actions');
-  const toggle=document.createElement('button');toggle.type='button';toggle.className='rosse-round-action rosse-theme-toggle';toggle.setAttribute('aria-label','Cambiar tema');toggle.title='Cambiar tema';toggle.setAttribute('aria-expanded','false');
-  control.classList.add('rosse-theme-popup');control.hidden=true;control.append(title,group);
-  if(actions){const wrap=document.createElement('div');wrap.className='rosse-theme-wrap';wrap.append(toggle,control);actions.insertBefore(wrap,actions.querySelector('.rosse-account-action'));}
-  else if(nav){control.hidden=false;nav.append(control)}
-  function closeTheme(){control.hidden=true;toggle.setAttribute('aria-expanded','false')}
-  toggle.onclick=()=>{control.hidden=!control.hidden;toggle.setAttribute('aria-expanded',String(!control.hidden))};
-  group.addEventListener('click',e=>{if(e.target.closest('button')&&actions){closeTheme();toggle.focus()}});
-  document.addEventListener('click',e=>{if(actions&&!control.contains(e.target)&&!toggle.contains(e.target))closeTheme()});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!control.hidden&&actions){closeTheme();toggle.focus()}});
-  function apply(animate=false){
-    const theme=preference==='system'?(system.matches?'dark':'light'):preference;
-    if(animate&&root.dataset.rosseTheme!==theme&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-      clearTimeout(timer);root.classList.add('rosse-theme-changing');
-      // Commit the previous computed colors before switching themes.
-      void root.offsetWidth;timer=setTimeout(()=>root.classList.remove('rosse-theme-changing'),260);
-    }
-    root.dataset.rosseTheme=theme;
-    toggle.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+choices.find(c=>c[0]===preference)[2]+'</svg>';
-    for(const b of group.children)b.setAttribute('aria-pressed',String(b.dataset.themeChoice===preference));
-  }
-  system.addEventListener('change',()=>{if(preference==='system')apply(true)});
-  window.addEventListener('storage',e=>{if(e.key===key||e.key===null){preference=stored();apply(true)}});
-  window.addEventListener('pageshow',e=>{if(e.persisted){preference=stored();apply()}});
-  apply();
+// Rossé theme selector 4.1.1 — one tap, two explicit choices.
+(()=>{'use strict';
+ const root=document.documentElement,key='rosse-theme';
+ const icons={light:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>',dark:'<path d="M20.5 14.2A8.8 8.8 0 0 1 9.8 3.5 8.8 8.8 0 1 0 20.5 14.2Z"/>'};
+ function stored(){try{return localStorage.getItem(key)==='dark'?'dark':'light'}catch{return 'light'}}
+ let preference=stored();const actions=document.querySelector('.rosse-round-actions'),nav=document.querySelector('.site-header nav');
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='rosse-round-action rosse-theme-toggle';
+ function apply(){root.dataset.rosseTheme=preference;const next=preference==='dark'?'light':'dark',label=next==='dark'?'Activar modo oscuro':'Activar modo claro';toggle.title=label;toggle.setAttribute('aria-label',label);toggle.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[next]+'</svg>'}
+ toggle.onclick=()=>{preference=preference==='dark'?'light':'dark';try{localStorage.setItem(key,preference)}catch{}apply()};
+ if(actions)actions.insertBefore(toggle,actions.querySelector('.rosse-account-action'));else nav?.append(toggle);
+ window.addEventListener('storage',e=>{if(e.key===key||e.key===null){preference=stored();apply()}});window.addEventListener('pageshow',e=>{if(e.persisted){preference=stored();apply()}});apply();
 })();

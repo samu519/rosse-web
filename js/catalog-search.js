@@ -10,7 +10,7 @@ function normalize(text) {
 
 const listings = [...document.querySelectorAll('.listing')].map(element => ({
   element,
-  text: normalize(element.textContent),
+  text: normalize(element.textContent+" "+(element.dataset.rosseSearch||"")),
   occasions: element.dataset.occasion.split(' '),
   price: element.dataset.price ? Number(element.dataset.price) : Infinity
 }));

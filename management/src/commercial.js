@@ -6,7 +6,7 @@ export function commercialAdmin(){return new Response(page,{headers:{'Content-Ty
 export function publicCategories(rows,catalog){
  return rows.filter(r=>safeSlug.test(r.slug)&&Number(r.visible)===1&&catalog.some(p=>!p.deleted&&(p.category===r.slug||p.secondaryCategories?.includes(r.slug))));
 }
-const note='<div class="rosse-commercial-note"><strong>Antes de confirmar tu pedido</strong><p>Entregamos únicamente en Florida, Valle del Cauca. Confirma con Rossé la disponibilidad, el plazo de preparación, el valor del domicilio y el total de tu regalo personalizado. La entrega se agenda al verificar el pago total.</p><a href="/como-pedir">Ver pasos y medios de pago</a></div>';
+const note='<div class="rosse-commercial-note"><strong>Antes de confirmar tu pedido</strong><p>Entregamos únicamente en Florida, Valle del Cauca. Confirma con Rossé la disponibilidad, el plazo de preparación, el valor del domicilio y el total de tu regalo personalizado. La entrega se agenda al verificar el pago total.</p><a class="rosse-policy-link" href="/como-pedir">Cómo pedir y medios de pago</a></div>';
 const style='<style>.rosse-commercial-note{margin:1rem 0;padding:1rem;border:1px solid var(--petal,#d9b0c1);border-radius:16px;line-height:1.55}.rosse-commercial-note p{margin:.5rem 0}.product .rosse-order-request-link{background:transparent!important;color:inherit!important;border:1px solid currentColor!important}.product .order-link{display:flex;align-items:center;justify-content:center;min-height:44px;text-align:center}.rosse-seasonal{margin:1.5rem auto;padding:1.25rem;border:1px solid var(--petal,#d9b0c1);border-radius:18px}.rosse-seasonal h2{margin-top:0}.rosse-seasonal .btn{display:inline-flex;margin-top:.5rem}</style>';
 export function commercialPage(response,url,rows,catalog){
  if(!response.ok||!response.headers.get('Content-Type')?.includes('text/html'))return response;
@@ -15,11 +15,13 @@ export function commercialPage(response,url,rows,catalog){
  const current=url.pathname.match(/^\/productos\/([a-z0-9-]+)(?:\.html|\/)?$/)?.[1];
  const rw=new HTMLRewriter();
  const metadata=JSON.stringify(visible.map(r=>[r.slug,r.name]));
- rw.on('head',{element(e){e.append('<meta name="rosse-commercial-categories" content="'+esc(metadata)+'">'+style+'<link rel="stylesheet" href="/css/mobile-shopping.css?v=41"><script src="/js/mobile-shopping.js?v=41" defer></script>',{html:true})}});
- rw.on('script[src]',{element(e){const src=e.getAttribute('src');if(src&&/^\/js\/navigation\.js(?:\?.*)?$/.test(src))e.setAttribute('src','/js/navigation.js?v=commercial40');if(src&&/^\/js\/order-form\.js(?:\?.*)?$/.test(src))e.setAttribute('src','/js/order-form.js?v=commercial40')}});
+ rw.on('head',{element(e){e.append('<meta name="rosse-commercial-categories" content="'+esc(metadata)+'">'+style+'<link rel="stylesheet" href="/css/mobile-shopping.css?v=411"><script src="/js/mobile-shopping.js?v=411" defer></script>',{html:true})}});
+ rw.on('script[src]',{element(e){const src=e.getAttribute('src');if(src&&/^\/js\/navigation\.js(?:\?.*)?$/.test(src))e.setAttribute('src','/js/navigation.js?v=shopping411');if(src&&/^\/js\/order-form\.js(?:\?.*)?$/.test(src))e.setAttribute('src','/js/order-form.js?v=shopping411');if(src&&/^\/js\/catalog-search\.js(?:\?.*)?$/.test(src))e.setAttribute('src','/js/catalog-search.js?v=shopping411')}});
+ rw.on('script#rosse-theme-init',{element(e){e.setInnerContent('(()=>{let p="light";try{if(localStorage.getItem("rosse-theme")==="dark")p="dark"}catch{}document.documentElement.dataset.rosseTheme=p})()',{html:true})}});
+ rw.on('main .product .thumbs img',{element(e){e.setAttribute('loading','lazy');e.setAttribute('decoding','async')}});
  rw.on('a[href]',{element(e){let target;try{target=new URL(e.getAttribute('href'),url)}catch{return}if(target.origin!==SITE)return;const slug=target.pathname.match(/^\/productos\/([a-z0-9-]+)(?:\.html|\/)?$/)?.[1];if(slug&&known.has(slug)&&!allowed.has(slug)&&slug!==current)e.remove()}});
  // Existing ordering form remains accessible. WhatsApp stays the primary action.
- rw.on('main .product .order-link',{element(e){e.setInnerContent('Consultar y pedir por WhatsApp');e.before(note,{html:true})}});
+ rw.on('main .product .order-link',{element(e){e.setInnerContent('Consultar por WhatsApp');e.before(note,{html:true})}});
  rw.on('main .product .order-form summary',{element(e){e.setInnerContent('Preparar consulta por WhatsApp (opcional)')}});
  // Seasonal content is shown only for a real, visible, populated Christmas collection.
  const christmas=visible.find(r=>r.slug==='navidad');

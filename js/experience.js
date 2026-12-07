@@ -35,8 +35,19 @@ async function orderForm(root){
  form.addEventListener('submit',async e=>{e.preventDefault();if(sending)return;const d=Object.fromEntries(new FormData(form));const p=products.find(p=>p.id===d.product_id);if(!p){feedback.textContent='Selecciona un producto del catálogo.';select.focus();return}const digits=String(d.phone||'').replace(/[\s().-]/g,'');const local=/^(?:3\d{9}|60[1-8]\d{7})$/;d.phone=local.test(digits)?'+57'+digits:digits;if(!/^\+[1-9]\d{7,14}$/.test(d.phone)||(d.phone.startsWith('+57')&&!local.test(d.phone.slice(3)))){feedback.textContent='Escribe un número de teléfono válido con indicativo si es internacional.';phone.focus();return}if(Date.parse(d.due+'T'+d.delivery_time+':00-05:00')<=Date.now()){feedback.textContent='Selecciona una fecha y hora futuras.';due.focus();return}
  sending=true;b.disabled=true;b.textContent='Enviando…';feedback.textContent='';recovery.hidden=true;
  try{await rosseRequest('/orders/request','POST',d)}catch(error){feedback.textContent=error.message||'No se pudo confirmar la solicitud.';const message=['Hola, Rossé. Quiero consultar una solicitud de pedido.', 'Producto: '+p.name,'Fecha: '+d.due,'Hora: '+d.delivery_time,'Teléfono de contacto: '+d.phone].join('\n');wa.href='https://wa.me/573009798063?text='+encodeURIComponent(message);recovery.hidden=false;feedback.focus();sending=false;b.disabled=false;b.textContent='Enviar solicitud';return}
- // Only reset after a confirmed successful POST. Never automatically resend.
- if(requested)history.replaceState(null,'','/login/mis-pedidos');form.replaceChildren(el('h3','¡Solicitud recibida!'),el('p','Rossé te contactará para confirmar disponibilidad, precio y pago. No necesitas enviar la solicitud otra vez.'));const refresh=el('a','Ver mis solicitudes','primary');refresh.href='/login/mis-pedidos';form.append(refresh);setStatus('Solicitud enviada.');f.scrollIntoView({block:'start'});
+ // Keep a durable inline confirmation and display a focused, dismissible dialog.
+ if(requested)history.replaceState(null,'','/login/mis-pedidos');
+ form.replaceChildren(el('h3','¡Solicitud recibida!'),el('p','Rossé te contactará para confirmar disponibilidad, precio y pago. No necesitas enviar la solicitud otra vez.'));
+ const refresh=el('a','Ver mis solicitudes','primary');refresh.href='/login/mis-pedidos';form.append(refresh);setStatus('');
+ if(typeof HTMLDialogElement!=='undefined'&&typeof HTMLDialogElement.prototype.showModal==='function'){
+  const dialog=el('dialog',null,'rosse-shop-dialog');dialog.setAttribute('aria-labelledby','rosse-request-success');
+  const icon=el('span','✓','rosse-confirm-icon');icon.setAttribute('aria-hidden','true');
+  const heading=el('h2','¡Solicitud enviada!');heading.id='rosse-request-success';
+  const message=el('p','Recibimos tu solicitud. Rossé te contactará para acordar disponibilidad, precio y pago. Aún no es un pedido confirmado.');
+  const go=el('a','Ver mis solicitudes','primary');go.href='/login/mis-pedidos';
+  const close=el('button','Entendido','secondary');close.type='button';close.onclick=()=>dialog.close();
+  dialog.append(icon,heading,message,go,close);document.body.append(dialog);dialog.addEventListener('close',()=>{dialog.remove();refresh.focus()},{once:true});dialog.showModal();
+ }else{f.scrollIntoView({block:'start'});refresh.focus()}
  });
  await loadCatalog();if(requested)requestAnimationFrame(()=>f.scrollIntoView({block:'start'}));
 }

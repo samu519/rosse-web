@@ -43,6 +43,9 @@ async function administration(req,env,path){
   const limit=await env.LOGIN_LIMIT.limit({key:req.headers.get("CF-Connecting-IP")||"local"});
   return limit.success ? new Response("Inicia sesión con tu correo y contraseña",{status:401,headers:{"WWW-Authenticate":'Basic realm="Rossé", charset="UTF-8"',"Cache-Control":"no-store"}}) : reply("Intenta de nuevo en un minuto",429);
  }
+ if(path==='/club-admin/api/pending-alerts'&&req.method==='GET'){
+  try{const {results}=await env.DB.prepare("SELECT id,COUNT(*) OVER() AS total FROM club_requests WHERE status='pending' ORDER BY created_at DESC,id DESC LIMIT 200").all();return reply({count:Number(results[0]?.total||0),ids:results.map(r=>r.id)})}catch(e){console.error('CRM pending alerts unavailable',e.name);return reply({error:'No se pudo consultar solicitudes'},503)}
+ }
  if(path==='/commercial'&&req.method==='GET')return commercialAdmin();
  if(path==="/automation" || path.startsWith("/automation/api/")) return automation(req,env,path);
  if(path==="/club-admin" || path.startsWith("/club-admin/api/")) return clubAdmin(req,env,path);
@@ -222,28 +225,30 @@ function render(origin,path,changes){
  const response=rw.transform(origin);response.headers.set("Cache-Control","no-cache");response.headers.delete("ETag");return response;
 }
 export default {async scheduled(controller,env,ctx){ctx.waitUntil(runAutomation(env).then(r=>console.log("Rossé automation",JSON.stringify(r))).catch(e=>console.error("Rossé automation failed",e.name)));},async fetch(req,env){
- const response=await routeRequest(req,env),url=new URL(req.url);
+ let catalogPromise,categoryPromise;
+ const loadEdits=()=>catalogPromise??=(edits(env)),loadRows=()=>categoryPromise??=(categoryRows(env));
+ const response=await routeRequest(req,env,loadEdits,loadRows),url=new URL(req.url);
  if(url.hostname!==new URL(store).hostname||req.method!=='GET'||!response.ok||!response.headers.get('Content-Type')?.includes('text/html'))return response;
- try{const [changes,rows]=await Promise.all([edits(env),categoryRows(env)]);const catalog=[...new Map([...originals,...changes]).values()];return commercialPage(response,url,rows,catalog)}catch(e){console.error('Commercial storefront failed',e.name);return response}
+ try{const [changes,rows]=await Promise.all([loadEdits(),loadRows()]);const catalog=[...new Map([...originals,...changes]).values()];return commercialPage(response,url,rows,catalog)}catch(e){console.error('Commercial storefront failed',e.name);return response}
 }};
-async function routeRequest(req,env){
+async function routeRequest(req,env,loadEdits,loadRows){
  const u=new URL(req.url);
  if(u.hostname===admin){
   const appAsset=businessAppAsset(req,u.pathname);
   if(appAsset)return appAsset;
   let response=await administration(req,env,u.pathname);
-  if(req.method==='GET'&&u.pathname==='/catalogo'&&response.ok)response=categoryOptions(response,await categoryRows(env));
+  if(req.method==='GET'&&u.pathname==='/catalogo'&&response.ok)response=categoryOptions(response,await loadRows());
   return businessAppPage(shellResponse(response,u.pathname));
  }
  if(u.hostname!==new URL(store).hostname)return reply("Dominio desconocido",404);
  if(u.pathname==='/api/order-catalog'&&req.method==='GET'){
   try{
-   const changes=await edits(env),rows=await categoryRows(env),labels=Object.fromEntries(rows.map(r=>[r.slug,r.name]));
+   const changes=await loadEdits(),rows=await loadRows(),labels=Object.fromEntries(rows.map(r=>[r.slug,r.name]));
    const items=[...new Map([...originals,...changes]).values()].filter(p=>!p.deleted).map(p=>({id:p.id,name:p.name,category:labels[p.category]||p.category,path:productPath(p.id),image:p.photos?.[0]?imagePath(p.photos[0]):''})).sort((a,b)=>a.name.localeCompare(b.name,'es'));
    return reply({products:items});
   }catch(e){console.error('Order catalog failed',e.name);return reply({error:'Catálogo temporalmente no disponible'},503)}
  }
- if(u.pathname==="/api/home-slider" && req.method==="GET"){let catalog=products;try{catalog=[...new Map([...originals,...await edits(env)]).values()]}catch(e){console.error("Slider catalogue unavailable",e.message)}return sliderPublic(env,catalog,productPath);}
+ if(u.pathname==="/api/home-slider" && req.method==="GET"){let catalog=products;try{catalog=[...new Map([...originals,...await loadEdits()]).values()]}catch(e){console.error("Slider catalogue unavailable",e.message)}return sliderPublic(env,catalog,productPath);}
  const legacyPath = storefrontRoutes[u.pathname.replace(/\.html$/, "").replace(/\/$/, "")];
  if (legacyPath && ["GET", "HEAD"].includes(req.method)) {
   u.pathname = legacyPath;
@@ -267,10 +272,10 @@ async function routeRequest(req,env){
  }
  const categoryMatch=u.pathname.match(/^\/productos\/([a-z0-9-]+)(?:\.html|\/)?$/);
  if(['GET','HEAD'].includes(req.method)&&categoryMatch&&categoryMatch[1]!=='index'){
-  const rows=await categoryRows(env),row=rows.find(r=>r.slug===categoryMatch[1]);
+  const rows=await loadRows(),row=rows.find(r=>r.slug===categoryMatch[1]);
   if(row&&(row.revision>0||!Object.hasOwn(categories,row.slug))){
    try{
-    const changes=await edits(env),catalog=[...new Map([...originals,...changes]).values()];
+    const changes=await loadEdits(),catalog=[...new Map([...originals,...changes]).values()];
     const labels=Object.fromEntries(rows.map(r=>[r.slug,r.name]));
     const cards=catalog.filter(p=>!p.deleted&&(p.category===row.slug||p.secondaryCategories?.includes(row.slug))).map(p=>listing(p,labels)).join('');
     const template=await fetch(new URL('/productos/',u),{
@@ -294,7 +299,7 @@ async function routeRequest(req,env){
  const origin=await fetch(dynamic?new Request(new URL("/productos/desayunos/desayuno-mini",u),{method:req.method,redirect:"follow"}):req);
  if(!origin.ok || req.method!=="GET" || !origin.headers.get("Content-Type")?.includes("text/html"))return origin;
  try{
-  const changes=await edits(env), current=changes.get(page);
+  const changes=await loadEdits(), current=changes.get(page);
   if(current?.deleted || (dynamic&&!current))return new Response("Producto no disponible",{status:404,headers:{"Cache-Control":"no-store","Content-Type":"text/plain; charset=utf-8"}});
   // Render the configured hero in the first HTML response, without a client API round trip.
   if(u.pathname==="/" || u.pathname==="/index.html"){
@@ -304,7 +309,7 @@ async function routeRequest(req,env){
    return renderFavorites(renderSlider(base,config),env,catalog,productPath);
   }
   const rendered=changes.size?render(origin,u.pathname,changes):origin;
-  if(page==='productos'||Object.hasOwn(categories,page))return categoryFilters(rendered,await categoryRows(env),page==='productos'?'':page);
+  if(page==='productos'||Object.hasOwn(categories,page))return categoryFilters(rendered,await loadRows(),page==='productos'?'':page);
   return rendered;
  }catch(error){
   console.error("Catalog read failed",error.message);
