@@ -49,14 +49,10 @@
   const categoryLinks = document.createElement('div');
   categoryLinks.className = 'products-menu-links';
 
-  const categories = [
-    ['productos', 'Todos los productos'],
-    ['desayunos', 'Desayunos sorpresa'],
-    ['anchetas', 'Anchetas'],
-    ['flores', 'Flores'],
-    ['rosas-eternas', 'Rosas eternas'],
-    ['ramos-de-maquillaje', 'Ramos de maquillaje']
-  ];
+  const commercialCategories = document.querySelector('meta[name="rosse-commercial-categories"]');
+  let liveCategories = null;
+  try { const rows = JSON.parse(commercialCategories?.content || 'null'); if(Array.isArray(rows) && rows.every(r=>Array.isArray(r)&&r.length===2&&typeof r[0]==='string'&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(r[0])&&r[0]!=='productos'&&typeof r[1]==='string'))liveCategories=rows; } catch {}
+  const categories = [['productos', 'Todos los productos'], ...(liveCategories ?? [['desayunos','Desayunos sorpresa'],['anchetas','Anchetas'],['flores','Flores'],['cajas','Cajas'],['peluches','Peluches']])];
   const currentPage = location.pathname.split('/').filter(Boolean).pop()?.replace(/\.html$/, '');
   for (const [page, label] of categories) {
     const link = document.createElement('a');

@@ -18,4 +18,4 @@ orderForm.addEventListener('submit', event => {
 });
 
 orderDetails.hidden = false;
-orderLink.hidden = true;
+orderLink.hidden = false;

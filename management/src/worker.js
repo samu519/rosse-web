@@ -1,3 +1,4 @@
+import {commercialAdmin,commercialPage} from './commercial.js';
 import {businessAppAsset,businessAppPage} from './business-app.js';
 import {liveSitemap} from './sitemap.js';
 import {suite, shellResponse, categoryRows, categoryFilters, categoryPage, categoryOptions} from './suite.js';
@@ -42,6 +43,7 @@ async function administration(req,env,path){
   const limit=await env.LOGIN_LIMIT.limit({key:req.headers.get("CF-Connecting-IP")||"local"});
   return limit.success ? new Response("Inicia sesión con tu correo y contraseña",{status:401,headers:{"WWW-Authenticate":'Basic realm="Rossé", charset="UTF-8"',"Cache-Control":"no-store"}}) : reply("Intenta de nuevo en un minuto",429);
  }
+ if(path==='/commercial'&&req.method==='GET')return commercialAdmin();
  if(path==="/automation" || path.startsWith("/automation/api/")) return automation(req,env,path);
  if(path==="/club-admin" || path.startsWith("/club-admin/api/")) return clubAdmin(req,env,path);
  if(path==="/suite" || path.startsWith("/suite/api/")) return suite(req,env,path);
@@ -220,6 +222,11 @@ function render(origin,path,changes){
  const response=rw.transform(origin);response.headers.set("Cache-Control","no-cache");response.headers.delete("ETag");return response;
 }
 export default {async scheduled(controller,env,ctx){ctx.waitUntil(runAutomation(env).then(r=>console.log("Rossé automation",JSON.stringify(r))).catch(e=>console.error("Rossé automation failed",e.name)));},async fetch(req,env){
+ const response=await routeRequest(req,env),url=new URL(req.url);
+ if(url.hostname!==new URL(store).hostname||req.method!=='GET'||!response.ok||!response.headers.get('Content-Type')?.includes('text/html'))return response;
+ try{const [changes,rows]=await Promise.all([edits(env),categoryRows(env)]);const catalog=[...new Map([...originals,...changes]).values()];return commercialPage(response,url,rows,catalog)}catch(e){console.error('Commercial storefront failed',e.name);return response}
+}};
+async function routeRequest(req,env){
  const u=new URL(req.url);
  if(u.hostname===admin){
   const appAsset=businessAppAsset(req,u.pathname);
@@ -303,4 +310,4 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(runAutomation(
   console.error("Catalog read failed",error.message);
   return dynamic?reply("Catálogo temporalmente no disponible",503):origin;
  }
-}};
+}
